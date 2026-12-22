@@ -282,8 +282,13 @@ def api_resume(_q):
     }
 
 
-LISTE_SQL = """
-SELECT e.id, e.numero, e.cote, p.id_cinesio, e.id_redcap, e.myshoulder, e.origine,
+# N° EDS des examens (facturation) : servis seulement pour les deux tableaux de la Liste des épaules, jamais exportés
+EDS_SQL = """
+       (SELECT s.eds FROM seance_epaule se JOIN seance s ON s.id = se.seance_id WHERE se.epaule_id = e.id AND se.role = 'pre')  AS eds_pre,
+       (SELECT s.eds FROM seance_epaule se JOIN seance s ON s.id = se.seance_id WHERE se.epaule_id = e.id AND se.role = 'post') AS eds_post"""
+
+LISTE_SQL = f"""
+SELECT e.id, e.numero, e.cote, p.id_cinesio, e.id_redcap, e.myshoulder, e.origine,{EDS_SQL},
        (SELECT s.date FROM seance_epaule se JOIN seance s ON s.id = se.seance_id WHERE se.epaule_id = e.id AND se.role = 'pre')  AS date_pre,
        (SELECT s.date FROM seance_epaule se JOIN seance s ON s.id = se.seance_id WHERE se.epaule_id = e.id AND se.role = 'post') AS date_post,
        (SELECT COUNT(*) FROM epaule e2 WHERE e2.patient_id = e.patient_id) > 1 AS bilateral,
@@ -309,7 +314,7 @@ def identites(corps):
         return 403, {"erreur": "Aucun code défini (code_identites dans config.local.json)."}
     if not hmac.compare_digest(str(corps.get("code", "")).strip(), attendu):
         return 403, {"erreur": "Code incorrect."}
-    return 200, requete("SELECT e.id, e.numero, e.cote, p.id_cinesio, e.id_redcap, e.myshoulder, i.nom, i.prenom FROM epaule e "
+    return 200, requete(f"SELECT e.id, e.numero, e.cote, p.id_cinesio, e.id_redcap, e.myshoulder, i.nom, i.prenom,{EDS_SQL} FROM epaule e "
                         "JOIN patient p ON p.id = e.patient_id JOIN identite i ON i.patient_id = e.patient_id ORDER BY e.numero")
 
 

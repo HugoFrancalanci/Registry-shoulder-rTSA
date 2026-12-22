@@ -947,8 +947,8 @@ details.jn-ligne[open] summary{background:var(--survol)}
         <h1>Liste des épaules</h1>
         <div class="card ls-carte"><div class="defile ls-defile"><table class="t plein ls-table" id="liste">
           <thead>
-            <tr class="ls-outils"><th colspan="8"><div class="ls-barre">
-              <input id="recherche" type="search" placeholder="Numéro ou ID" aria-label="Rechercher une épaule">
+            <tr class="ls-outils"><th colspan="10"><div class="ls-barre">
+              <input id="recherche" type="search" placeholder="Numéro, ID ou EDS" aria-label="Rechercher une épaule">
               <select id="filtre" aria-label="Filtrer">
                 <option value="tout">Toutes les épaules</option>
                 <option value="alerte">Avec un contrôle à vérifier</option>
@@ -959,14 +959,14 @@ details.jn-ligne[open] summary{background:var(--survol)}
               </select>
               <select id="filtre-facteur" aria-label="Filtrer par facteur"></select>
               <span class="ls-compte" id="liste-compte"></span></div></th></tr>
-            <tr><th class="n">Numéro</th><th>ID dossier</th><th>ID REDCap</th><th>ID MyShoulder</th><th class="c">Côté</th><th>Pré-opératoire</th><th>Post-opératoire</th><th title="État de chaque facteur, pré et post réunis : vert complet, jaune partiel, rouge absent">Facteurs</th></tr>
+            <tr><th class="n">Numéro</th><th>ID dossier</th><th>ID REDCap</th><th>ID MyShoulder</th><th title="N° EDS de l'examen pré (DPI)">EDS pré</th><th title="N° EDS de l'examen post (DPI)">EDS post</th><th class="c">Côté</th><th>Pré-opératoire</th><th>Post-opératoire</th><th title="État de chaque facteur, pré et post réunis : vert complet, jaune partiel, rouge absent">Facteurs</th></tr>
           </thead><tbody id="liste-corps"></tbody></table></div></div>
-        <div class="row"><div class="col-xl-8">
+        <div class="row"><div class="col-12">
           <div class="card ls-carte"><div class="defile ls-defile"><table class="t plein ls-table">
             <thead>
-              <tr class="ls-outils"><th colspan="7"><div class="ls-barre"><span class="ls-titre">Informations patients</span>
+              <tr class="ls-outils"><th colspan="9"><div class="ls-barre"><span class="ls-titre">Informations patients</span>
                 <span class="ls-compte" id="id-etat"><i class="fas fa-lock"></i> Confidentiel</span></div></th></tr>
-              <tr><th class="n">Numéro</th><th>ID dossier</th><th>ID REDCap</th><th>ID MyShoulder</th><th class="c">Côté</th><th>Nom</th><th>Prénom</th></tr>
+              <tr><th class="n">Numéro</th><th>ID dossier</th><th>ID REDCap</th><th>ID MyShoulder</th><th title="N° EDS de l'examen pré (DPI)">EDS pré</th><th title="N° EDS de l'examen post (DPI)">EDS post</th><th class="c">Côté</th><th>Nom</th><th>Prénom</th></tr>
             </thead><tbody id="id-corps"></tbody></table></div></div>
         </div></div>
       </div>
@@ -1712,16 +1712,17 @@ function optionsFiltreFacteur() {  // « Facteur 3 complet en pré » : un choix
     return choix.map(([r, lib]) => `<option value="${fx.n}|${r}">Facteur ${fx.n} complet${lib}</option>`).join(''); }).join('');
   if ([...sel.options].some(o => o.value === garde)) sel.value = garde;
 }
+const celluleEds = e => ['eds_pre', 'eds_post'].map(k => `<td class="mono">${esc(e[k] || '') || vide}</td>`).join('');
 function dessinerListe() {
   if (FACTEURS.length && $('#filtre-facteur').options.length <= 1) optionsFiltreFacteur();
   const q = $('#recherche').value.trim().toLowerCase(), f = $('#filtre').value, ff = $('#filtre-facteur').value;
   const [fn, fr] = ff ? ff.split('|') : [], fxf = ff && FACTEURS.find(x => String(x.n) === fn);
-  const rows = EPAULES.filter(e => (!q || `${e.numero} ${e.id_cinesio} ${e.id_redcap || ''} ${e.myshoulder || ''}`.toLowerCase().includes(q)) &&
+  const rows = EPAULES.filter(e => (!q || `${e.numero} ${e.id_cinesio} ${e.id_redcap || ''} ${e.myshoulder || ''} ${e.eds_pre || ''} ${e.eds_post || ''}`.toLowerCase().includes(q)) &&
     (f === 'tout' || (f === 'alerte' && (e.n_erreur || e.n_attention)) || (f === 'bilateral' && e.bilateral) || (f === 'auto' && e.origine === 'automatique') || (f === e.ensemble)) &&
     (!fxf || etatFacteur(e.id, fxf, fr.split(',')) === 'v'));
   $('#liste-compte').textContent = `${rows.length} épaules`;
   $('#liste-corps').innerHTML = rows.map(e => `<tr class="cliquable" data-id="${e.id}"><td class="n"><a href="#epaules-${e.id}">${e.numero}</a>${e.ensemble === 'test' ? ' <span class="badge badge-info" title="Set de test (apprentissage automatique) : hors études">Test</span>' : ''}</td>
-      <td class="mono">${esc(e.id_cinesio || '') || vide}</td><td class="mono">${esc(e.id_redcap || '') || vide}</td><td class="mono">${esc(e.myshoulder || '') || vide}</td><td class="c">${e.cote}</td>
+      <td class="mono">${esc(e.id_cinesio || '') || vide}</td><td class="mono">${esc(e.id_redcap || '') || vide}</td><td class="mono">${esc(e.myshoulder || '') || vide}</td>${celluleEds(e)}<td class="c">${e.cote}</td>
       <td>${dateSeance(e.date_pre)}</td><td>${dateSeance(e.date_post)}</td><td>${casesFacteurs(e.id)}</td></tr>`).join('');
   document.querySelectorAll('#liste-corps tr.cliquable').forEach(el => el.onclick = () => { location.hash = '#epaules-' + el.dataset.id; });
   dessinerIdentites();
@@ -1732,7 +1733,7 @@ let IDENTITES = null;
 function dessinerIdentites() {
   if (!IDENTITES) {
     $('#id-etat').innerHTML = '<i class="fas fa-lock"></i> Confidentiel';
-    $('#id-corps').innerHTML = `<tr><td colspan="7"><div class="ls-code">
+    $('#id-corps').innerHTML = `<tr><td colspan="9"><div class="ls-code">
       <span>Code d'accès</span><input id="id-code" type="password" inputmode="numeric" autocomplete="off" aria-label="Code d'accès aux informations patients">
       <button class="btn btn-bleu" id="id-ouvrir"><i class="fas fa-unlock"></i> Afficher</button><span class="note" id="id-msg"></span></div></td></tr>`;
     const ouvrir = async () => {
@@ -1745,11 +1746,11 @@ function dessinerIdentites() {
     return;
   }
   const q = $('#recherche').value.trim().toLowerCase();
-  const rows = IDENTITES.filter(e => !q || `${e.numero} ${e.id_cinesio || ''} ${e.id_redcap || ''} ${e.myshoulder || ''} ${e.nom || ''} ${e.prenom || ''}`.toLowerCase().includes(q));
+  const rows = IDENTITES.filter(e => !q || `${e.numero} ${e.id_cinesio || ''} ${e.id_redcap || ''} ${e.myshoulder || ''} ${e.eds_pre || ''} ${e.eds_post || ''} ${e.nom || ''} ${e.prenom || ''}`.toLowerCase().includes(q));
   $('#id-etat').innerHTML = `<button class="btn ls-verrou" id="id-fermer"><i class="fas fa-lock"></i> Masquer</button>`;
   $('#id-fermer').onclick = () => { IDENTITES = null; dessinerIdentites(); };
   $('#id-corps').innerHTML = rows.map(e => `<tr><td class="n"><a href="#epaules-${e.id}">${e.numero}</a></td><td class="mono">${esc(e.id_cinesio || '') || vide}</td><td class="mono">${esc(e.id_redcap || '') || vide}</td>
-    <td class="mono">${esc(e.myshoulder || '') || vide}</td><td class="c">${e.cote}</td><td>${esc(e.nom || '')}</td><td>${esc(e.prenom || '')}</td></tr>`).join('');
+    <td class="mono">${esc(e.myshoulder || '') || vide}</td>${celluleEds(e)}<td class="c">${e.cote}</td><td>${esc(e.nom || '')}</td><td>${esc(e.prenom || '')}</td></tr>`).join('');
 }
 
 /* ---- Fiche d'une épaule ---- */

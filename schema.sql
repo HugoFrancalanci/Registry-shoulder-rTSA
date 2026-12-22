@@ -134,6 +134,7 @@ CREATE TABLE seance (
     intervention_prevue  TEXT,
     taille_cm            REAL,
     masse_kg             REAL,
+    eds                 TEXT,            -- n° EDS de l'examen (DPI), format 00.00000000, vide si absent ou mal formé
     UNIQUE (patient_id, dossier)
 );
 

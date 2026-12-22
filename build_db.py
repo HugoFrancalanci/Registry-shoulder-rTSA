@@ -450,6 +450,9 @@ INDICATIONS = [
     ("Séance", "Date d'examen", None, "Dossiers de données", "Nom du dossier de séance",
      "Fait foi ; les dates du fichier de recrutement servent seulement au rattachement (21 jours de tolérance)"),
     ("Séance", "Côté affecté, diagnostic, intervention prévue", None, "Session.xlsx", "Feuille Cinesiologie", None),
+    ("Séance", "N° EDS", "Épisode de soins de l'examen dans le DPI (facturation)", "Session.xlsx",
+     "Feuille Cinesiologie : « N/Réf. (n° EDS sur DPI) »",
+     "Si absent ou mal formé : nom du .mat du K-Lab. Affiché seulement dans la Liste des épaules, ni exporté ni archivé"),
     ("Séance", "Ligne du fichier de recrutement", "Ligne correspondant à l'examen", "Fichier de recrutement",
      "RSA : colonnes J (PreOP) et L (PostOP)", "Même patient, même rôle, date la plus proche à 21 jours près ; erreurs d'année ou de mois signalées"),
     ("Mesures", "ASA", "Score ASA", "REDCap", "Export CSV : classeasa", "REDCap, sinon ancienne valeur de Patient_classification ; repris au post"),
@@ -626,6 +629,28 @@ def lire_redcap(chemin, chemin_old=None):
     return sortie
 
 
+EDS_VALIDE = re.compile(r"\d{2}\.\d{8}")
+
+
+def lire_eds(note, dossier):
+    """N° EDS de l'examen (épisode de soins du DPI). Renvoie (numéro ou None, problème ou None).
+    Session.xlsx (« N/Réf. ») fait foi ; s'il n'y est pas au bon format, le nom du .mat du K-Lab, à la racine de la
+    séance (<ID>-<EDS>-<date>-<date>.mat), le remplace. Un texte noté à la place n'est jamais recopié (nom possible)."""
+    note = str(note or "").strip()
+    if EDS_VALIDE.fullmatch(note):
+        return note, None
+    probleme = ("pas de n° EDS" if note in ("", "-") else
+                f"n° EDS mal formé ({note})" if re.fullmatch(r"[\d. ]+", note) else "texte à la place du n° EDS")
+    try:
+        noms = os.listdir(dossier)
+    except OSError:
+        noms = []
+    trouves = {m.group(1) for m in (re.match(r"\w+-(\d{2}\.\d{8})-.*\.mat$", n, re.I) for n in noms) if m}
+    if len(trouves) == 1:
+        return trouves.pop(), probleme + " dans Session.xlsx, numéro repris du nom du .mat"
+    return None, probleme + " dans Session.xlsx"
+
+
 def lire_session(chemin):
     """Lit Session.xlsx (feuille Cinesiologie). Renvoie un dict, ou None."""
     if not os.path.isfile(chemin):
@@ -674,7 +699,8 @@ def lire_session(chemin):
             if m and not re.search(r"[<>]\s*\d", str(v)):
                 force[cote] = float(m.group(1).replace(",", "."))
                 break
-    return dict(cote=cote_texte(champ("Côté affecté")), diagnostic=champ("Diagnostic"),
+    eds, eds_probleme = lire_eds(champ("N/Réf"), os.path.dirname(chemin))
+    return dict(cote=cote_texte(champ("Côté affecté")), diagnostic=champ("Diagnostic"), eds=eds, eds_probleme=eds_probleme,
                 intervention=champ("Intervention prévue"), naissance=iso(champ("Date de n")),
                 sexe=champ("Sexe", "Genre"), taille=nombre(champ("Taille")), masse=nombre(champ("Masse", "Poids")),
                 douleur=douleur, douleur_fonc=douleur_fonc, force=force, diagnostics=bloc(13, 17), interventions=bloc(18, 22), antecedents=bloc(23, 27))
@@ -1090,9 +1116,10 @@ def construire(base=DB):
         for s in seances_patient(dossiers, pid):
             info = lire_session(os.path.join(chemin, s, "Session.xlsx"))
             sid = con.execute("INSERT INTO seance (patient_id, date, dossier, cote_session, diagnostic, intervention_prevue, "
-                              "taille_cm, masse_kg) VALUES (?,?,?,?,?,?,?,?)",
+                              "taille_cm, masse_kg, eds) VALUES (?,?,?,?,?,?,?,?,?)",
                               (patient_id, iso(s[:8]), s, info and info["cote"], info and info["diagnostic"],
-                               info and info["intervention"], info and info["taille"], info and info["masse"])).lastrowid
+                               info and info["intervention"], info and info["taille"], info and info["masse"],
+                               info and info["eds"])).lastrowid
             seances[(pid, s)] = (sid, iso(s[:8]), info)
             if info is None:
                 anomalie(con, "attention", "Session.xlsx", f"Séance {s} sans Session.xlsx lisible.", patient_id)
@@ -1668,6 +1695,29 @@ def controles(con, cohorte, tuteur, tuteur_par_id, redcap, inst_m, seances, pati
 
         # Les comparaisons avec l'ancienne feuille Patient_classification sont des contrôles internes
         # (tables instantane_* et fiche.ancienne) : elles ne remontent pas dans les Contrôles du site.
+
+    # N° EDS des examens pré et post (facturation) : absent, mal formé, partagé entre deux patients
+    patients_eds = collections.defaultdict(set)
+    for (pid, _s), (_sid, _date, info) in seances.items():
+        if info and info["eds"]:
+            patients_eds[info["eds"]].add(pid)
+    identiques = 0
+    for e in cohorte:
+        infos = {role: e[role][2] for role in ("pre", "post") if role in e and e[role][2]}
+        for role, info in infos.items():
+            if info["eds_probleme"]:
+                anomalie(con, "attention", "N° EDS", f"Séance {role} du {e[role][1]} : {info['eds_probleme']}.",
+                         e["patient_id"], e["epaule_id"], "Session.xlsx")
+            if info["eds"] and len(patients_eds[info["eds"]]) > 1:
+                autres = ", ".join(sorted(patients_eds[info["eds"]] - {e["id"]}))
+                anomalie(con, "attention", "N° EDS", f"Séance {role} du {e[role][1]} : le n° EDS {info['eds']} est aussi "
+                                                     f"celui d'un autre patient (ID dossier {autres}).",
+                         e["patient_id"], e["epaule_id"], "Session.xlsx")
+        if len(infos) == 2 and infos["pre"]["eds"] and infos["pre"]["eds"] == infos["post"]["eds"]:
+            identiques += 1
+    if identiques:  # une seule ligne : trop fréquent pour une alerte par épaule
+        anomalie(con, "info", "N° EDS", f"{identiques} épaules ont le même n° EDS en pré et en post. À confirmer avec le K-Lab "
+                                        "avant de s'en servir pour la facturation du post.", source="Session.xlsx")
 
     # Séances non rattachées
     rattachees = {r[0] for r in con.execute("SELECT seance_id FROM seance_epaule")}
