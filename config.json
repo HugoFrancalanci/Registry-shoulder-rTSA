@@ -1,0 +1,26 @@
+{
+  "base": "data/registre.db",
+  "port": 8765,
+  "sauvegardes": "~/OneDrive - Université de Genève/PhD Hugo/05_Ressources/02_Database/E02_Classification_rTSA/Registre/sauvegardes",
+  "projets_racine": "~/Desktop/Projets_epaule",
+  "ssd": {
+    "depot_mat": "D:/PhD/Depot_mat",
+    "sources": "D:/PhD/Sources/KLAB-UPPERLIMB-PROTOCOL01/Data",
+    "archives": "D:/PhD/Archives"
+  },
+  "sources": {
+    "tuteur": "~/OneDrive - Université de Genève/PhD Hugo/05_Ressources/01_Data/01_Etudes/E02_Classification_rTSA/Clinique/Données/Protocole01_Recrutement_Cinesiologie.xlsx",
+    "redcap_dossier": "~/OneDrive - Université de Genève/PhD Hugo/05_Ressources/02_Database/E02_Classification_rTSA/RedCap/Export",
+    "donnees": "~/OneDrive - Université de Genève/PhD Hugo/05_Ressources/01_Data/01_Etudes/E02_Classification_rTSA/Clinique/Données/KLAB-UPPERLIMB-PROTOCOL01/Data",
+    "disponibilite": "~/Desktop/Projets_epaule/COHORTE/Valeurs/DataAvailability_Summary.xlsx",
+    "registre_matlab": "~/Desktop/Projets_epaule/COHORTE/Valeurs/Registre",
+    "cor_quality": "~/Desktop/Projets_epaule/COHORTE/Valeurs/CoRQuality_Summary.xlsx",
+    "user_commands": "~/Desktop/Programming/01_Projects/E02_Classification_rTSA/Shoulder_Dev/1-Processing/Protocol01/Multi/userCommands_Multi.m"
+  },
+  "copies_pipeline": {
+    "article_posture": {
+      "nom": "Copie de l'article Posture (Excels du 26.10.2026)",
+      "dossier": "~/OneDrive - Université de Genève/PhD Hugo/01_Etude/02_Sub-projects 2/E02_Classification_rTSA/E02_01 Posture rTSA/Results/Data/Symptomatic"
+    }
+  }
+}

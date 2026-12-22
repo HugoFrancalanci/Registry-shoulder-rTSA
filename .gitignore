@@ -1,0 +1,8 @@
+# Données patients : jamais dans Git
+data/
+*.db
+*.db-journal
+__pycache__/
+# Réglages propres à un PC
+config.local.json
+*.log
